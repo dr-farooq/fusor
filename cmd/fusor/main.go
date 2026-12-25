@@ -274,8 +274,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		t := time.Now()
 		n := b.Perft(*depth)
 		d := time.Since(t).Seconds()
-		return print(map[string]any{"depth": *depth, "nodes": n, "seconds": d, "nodes_per_second": float64(n) / d},
-			fmt.Sprintf("perft(%d) = %d  %.3fs  %.0fM positions/s", *depth, n, d, float64(n)/d/1e6))
+		return print(map[string]any{"depth": *depth, "nodes": n, "seconds": d, "nodes_per_second": perSecond(float64(n), d)},
+			fmt.Sprintf("perft(%d) = %d  %.3fs  %.0fM positions/s", *depth, n, d, perSecond(float64(n), d)/1e6))
 
 	case "bench":
 		if _, err := parse(); err != nil {
@@ -291,6 +291,15 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return serveUCI(ctx, in, out)
 	}
 	return fmt.Errorf("unknown command %q; run fusor help", cmd)
+}
+
+// perSecond is 0 when the clock was too coarse to measure the run, which happens
+// on Windows. Dividing would give infinity, which JSON cannot hold.
+func perSecond(n, seconds float64) float64 {
+	if seconds <= 0 {
+		return 0
+	}
+	return n / seconds
 }
 
 type benchReply struct {
@@ -315,7 +324,7 @@ func bench(ctx context.Context) *benchReply {
 		for i := 0; i < 5; i++ {
 			t := time.Now()
 			n := b.Perft(depth)
-			best = max(best, float64(n)/time.Since(t).Seconds())
+			best = max(best, perSecond(float64(n), time.Since(t).Seconds()))
 		}
 		return best
 	}
@@ -323,9 +332,10 @@ func bench(ctx context.Context) *benchReply {
 	r.PerftFus = rate(fusor.NewFusionBoard(), 4)
 	b, _ := fusor.ParseFEN("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")
 	t := time.Now()
-	r.Search = float64(fusor.NewEngine(16).Search(ctx, b, fusor.Limits{Nodes: 3_000_000})[0].Nodes) / time.Since(t).Seconds()
+	nodes := fusor.NewEngine(16).Search(ctx, b, fusor.Limits{Nodes: 3_000_000})[0].Nodes
+	r.Search = perSecond(float64(nodes), time.Since(t).Seconds())
 	if s, err := fusor.Simulate(ctx, fusor.SimOptions{Games: 5000, Random: true, MaxPlies: 1000}); err == nil {
-		r.Random = float64(s.Games) / s.Seconds
+		r.Random = perSecond(float64(s.Games), s.Seconds)
 	}
 	return r
 }

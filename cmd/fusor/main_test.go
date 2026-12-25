@@ -41,6 +41,15 @@ func TestCommandsEmitJSON(t *testing.T) {
 	}
 }
 
+func TestPerSecond(t *testing.T) {
+	if got := perSecond(10, 0); got != 0 {
+		t.Errorf("perSecond(10, 0) = %v", got)
+	}
+	if got := perSecond(10, 2); got != 5 {
+		t.Errorf("perSecond(10, 2) = %v", got)
+	}
+}
+
 func TestMCP(t *testing.T) {
 	in := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}

@@ -192,24 +192,17 @@ func ParseFENVariant(fen string, v Variant) (*Board, error) {
 			return bad("bad en passant square %q", f[3])
 		}
 		ep := int(s)
-		if p.fusion {
-			// Ranks 2..7 only: a skipped square is never on the edge, and the
-			// capturer must have a rank to come from.
-			if p.occ()>>ep&1 != 0 || s.Rank() == 0 || s.Rank() == 7 {
-				return bad("bad en passant square %q", f[3])
-			}
+		// The skipped square is empty and the pawn that skipped it, alone or in a
+		// fused piece, stands just beyond.
+		d := 8
+		if p.turn == White {
+			d = -8
+		}
+		if s.Rank() != 5-3*int(p.turn) || p.part[Pawn]&p.col[p.turn^1]>>(ep+d)&1 == 0 || p.occ()>>ep&1 != 0 {
+			return bad("bad en passant square %q", f[3])
+		}
+		if p.fusion || p.epPossible(ep) {
 			p.ep = int8(ep)
-		} else {
-			d := 8
-			if p.turn == White {
-				d = -8
-			}
-			if s.Rank() != 5-3*int(p.turn) || p.part[Pawn]&p.col[p.turn^1]>>(ep+d)&1 == 0 || p.occ()>>ep&1 != 0 {
-				return bad("bad en passant square %q", f[3])
-			}
-			if p.epPossible(ep) {
-				p.ep = int8(ep)
-			}
 		}
 	}
 	for i, dst := range []*uint16{&p.half, &p.full} {

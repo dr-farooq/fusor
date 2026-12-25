@@ -105,6 +105,31 @@ func TestFuseMoveSplit(t *testing.T) {
 	}
 }
 
+// Only a double step the pawn itself could make allows en passant.
+func TestFusedEnPassant(t *testing.T) {
+	for _, c := range []struct{ name, fen, move, ep string }{
+		{"forward from the start", "7k/8/8/8/3p4/8/4(RP)3/4K3 w - - 0 1", "e2e4", "e3"},
+		{"backwards", "7k/8/8/3pR3/8/8/8/4K3 w - - 0 1", "e5e3", "-"},
+		{"stack backwards", "7k/8/8/3p(RP)3/8/8/8/4K3 w - - 0 1", "e5e3", "-"},
+		{"forward from elsewhere", "4k3/8/3(rp)4/4P3/8/8/8/4K3 b - - 0 1", "d6d4", "-"},
+		{"black from the start", "4k3/3(rp)4/8/4P3/8/8/8/4K3 b - - 0 1", "d7d5", "d6"},
+	} {
+		b, err := ParseFEN(c.fen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.PushUCI(c.move); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := b.EnPassant().String(); got != c.ep {
+			t.Errorf("%s: en passant square %s, want %s", c.name, got, c.ep)
+		}
+		if _, err := ParseFENVariant(b.FEN(), b.Variant()); err != nil {
+			t.Errorf("%s: own FEN rejected: %v", c.name, err)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	b := NewBoard()
 	if _, err := b.PushSAN("Ke2"); !errors.Is(err, ErrIllegalMove) {

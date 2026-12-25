@@ -197,9 +197,10 @@ func (p *position) make(m Move) {
 	p.turn ^= 1
 	p.hash ^= zobTurn
 
-	// A two-rank step along a file by anything carrying a pawn exposes the
-	// skipped square. (Fused rook+pawn stacks included, as on fusorchess.com.)
-	if d := to - from; hasPawn && (d == 16 || d == -16) && m&flagEP == 0 {
+	// A pawn's double step exposes the skipped square, also when the pawn is part
+	// of a fused piece. It must be a step the pawn itself could make: a rook+pawn
+	// sliding two squares elsewhere does not count.
+	if hasPawn && (us == White && from>>3 == 1 && to == from+16 || us == Black && from>>3 == 6 && to == from-16) {
 		ep := (from + to) / 2
 		if p.fusion || p.epPossible(ep) {
 			p.ep = int8(ep)
